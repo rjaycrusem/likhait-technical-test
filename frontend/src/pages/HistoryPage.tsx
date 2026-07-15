@@ -1,6 +1,11 @@
-import React, { useState, useEffect } from "react";
-import { getExpenses, createExpense } from "../services/api";
-import { Expense, ExpenseFormData } from "../types";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  getExpenses,
+  createExpense,
+  createCategory,
+  fetchCategories,
+} from "../services/api";
+import { Category, Expense, ExpenseFormData } from "../types";
 import YearNavigation from "../components/YearNavigation";
 import { MonthNavigation } from "../components/MonthNavigation";
 import CategoryBreakdown from "../components/CategoryBreakdown";
@@ -11,8 +16,13 @@ import { COLORS } from "../constants/colors";
 
 const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<Category[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const expenseRequestId = useRef(0);
+  const categoryRequestId = useRef(0);
 
   // Get year and month from URL params, default to current date if not provided
   const getInitialYearMonth = () => {
@@ -31,6 +41,34 @@ const HistoryPage: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState(initial.year);
   const [selectedMonth, setSelectedMonth] = useState(initial.month);
 
+  const fetchExpenses = useCallback(
+    async (showLoading = true) => {
+      const requestId = ++expenseRequestId.current;
+      try {
+        if (showLoading) setLoading(true);
+        const data = await getExpenses(selectedYear, selectedMonth);
+        if (requestId === expenseRequestId.current) setExpenses(data);
+      } catch (error) {
+        console.error("Error fetching expenses:", error);
+      } finally {
+        if (requestId === expenseRequestId.current) setLoading(false);
+      }
+    },
+    [selectedYear, selectedMonth],
+  );
+
+  const loadCategories = useCallback(async () => {
+    const requestId = ++categoryRequestId.current;
+    try {
+      const categories = await fetchCategories();
+      if (requestId === categoryRequestId.current) {
+        setAvailableCategories(categories);
+      }
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    }
+  }, []);
+
   // Update URL when year or month changes
   const updateURL = (year: number, month: number) => {
     const params = new URLSearchParams();
@@ -46,20 +84,12 @@ const HistoryPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchExpenses();
-  }, [selectedYear, selectedMonth]);
+    void fetchExpenses();
+  }, [fetchExpenses]);
 
-  const fetchExpenses = async () => {
-    try {
-      setLoading(true);
-      const data = await getExpenses(selectedYear, selectedMonth);
-      setExpenses(data);
-    } catch (error) {
-      console.error("Error fetching expenses:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    void loadCategories();
+  }, [loadCategories]);
 
   const handleYearChange = (year: number) => {
     setSelectedYear(year);
@@ -75,11 +105,26 @@ const HistoryPage: React.FC = () => {
     try {
       await createExpense(data);
       setIsModalOpen(false);
-      fetchExpenses();
+      void fetchExpenses(false);
     } catch (error) {
       console.error("Error creating expense:", error);
       throw error;
     }
+  };
+
+  const handleCreateCategory = async (name: string) => {
+    const category = await createCategory(name);
+    categoryRequestId.current += 1;
+    setAvailableCategories((currentCategories) =>
+      [...currentCategories, category].sort((left, right) =>
+        left.name.localeCompare(right.name),
+      ),
+    );
+    return category;
+  };
+
+  const handleExpenseUpdated = () => {
+    void fetchExpenses(false);
   };
 
   // Calculate category breakdown
@@ -170,9 +215,20 @@ const HistoryPage: React.FC = () => {
               totalCount={totalCount}
             />
             <div style={{ marginTop: "32px" }}>
+              <h2
+                style={{
+                  margin: "0 0 12px",
+                  color: COLORS.secondary.s10,
+                  fontSize: "20px",
+                }}
+              >
+                Expense Details
+              </h2>
               <CalendarExpenseTable
                 expenses={expenses}
-                onExpenseUpdated={fetchExpenses}
+                categories={availableCategories}
+                onCreateCategory={handleCreateCategory}
+                onExpenseUpdated={handleExpenseUpdated}
               />
             </div>
           </>
@@ -185,6 +241,8 @@ const HistoryPage: React.FC = () => {
         title="Add New Expense"
       >
         <ExpenseForm
+          categories={availableCategories}
+          onCreateCategory={handleCreateCategory}
           onSubmit={handleAddExpense}
           onCancel={() => setIsModalOpen(false)}
         />

@@ -1,8 +1,3 @@
-# Clear existing data
-puts "Clearing existing data..."
-Expense.destroy_all
-Category.destroy_all
-
 # Create categories
 puts "Creating categories..."
 categories = [
@@ -19,13 +14,18 @@ categories = [
 ]
 
 created_categories = categories.map do |cat_name|
-  Category.create!(name: cat_name)
+  Category.find_or_create_by!(name: cat_name)
 end
 
-puts "Created #{created_categories.count} categories"
+puts "Ensured #{created_categories.count} predefined categories exist"
 
 # Generate expenses from January 2024 to February 18, 2026
-puts "Creating expenses from January 2024 to February 18, 2026..."
+generate_sample_expenses = Expense.none?
+if generate_sample_expenses
+  puts "Creating expenses from January 2024 to February 18, 2026..."
+else
+  puts "Expenses already exist; skipping sample expense generation."
+end
 
 # Define expense templates for variety
 expense_templates = {
@@ -119,7 +119,7 @@ end_date = Date.new(2026, 2, 18)
 expense_count = 0
 current_date = start_date
 
-while current_date <= end_date
+while generate_sample_expenses && current_date <= end_date
   # Generate 3-8 expenses per day (random for variety)
   daily_expense_count = rand(3..8)
 
@@ -163,8 +163,12 @@ while current_date <= end_date
   current_date += 1.day
 end
 
-puts "Seed data created successfully!"
+puts "Seed data ready!"
 puts "Total categories: #{Category.count}"
 puts "Total expenses: #{Expense.count}"
-puts "Date range: #{Expense.minimum(:created_at).to_date} to #{Expense.maximum(:created_at).to_date}"
+if Expense.exists?
+  puts "Date range: #{Expense.minimum(:created_at).to_date} to #{Expense.maximum(:created_at).to_date}"
+else
+  puts "Date range: none"
+end
 puts "Total amount: $#{Expense.sum(:amount).round(2)}"

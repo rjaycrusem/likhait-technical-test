@@ -1,5 +1,5 @@
 FactoryBot.define do
   factory :category do
-    name { "MyString" }
+    sequence(:name) { |number| "Category #{number}" }
   end
 end

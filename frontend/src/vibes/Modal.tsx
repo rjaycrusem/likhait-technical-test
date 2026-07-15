@@ -2,7 +2,7 @@
  * Reusable Modal component
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { COLORS } from "../constants/colors";
 
 interface ModalProps {
@@ -13,6 +13,9 @@ interface ModalProps {
   maxWidth?: string;
 }
 
+const FOCUSABLE_ELEMENTS =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
 export function Modal({
   isOpen,
   onClose,
@@ -20,25 +23,69 @@ export function Modal({
   children,
   maxWidth = "500px",
 }: ModalProps) {
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = `modal-title-${useId()}`;
 
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscape);
-      document.body.style.overflow = "hidden";
-    }
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previouslyFocusedElement = document.activeElement as HTMLElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusFrame = window.requestAnimationFrame(() => {
+      const firstFocusableElement =
+        dialogRef.current?.querySelector<HTMLElement>(
+          "input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
+        ) ||
+        dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_ELEMENTS);
+      (firstFocusableElement || dialogRef.current)?.focus();
+    });
 
     return () => {
-      document.removeEventListener("keydown", handleEscape);
-      document.body.style.overflow = "unset";
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+
+      if (previouslyFocusedElement?.isConnected) {
+        previouslyFocusedElement.focus();
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+
+    if (event.key !== "Tab" || !dialogRef.current) return;
+
+    event.stopPropagation();
+    const focusableElements = Array.from(
+      dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_ELEMENTS),
+    );
+
+    if (focusableElements.length === 0) {
+      event.preventDefault();
+      dialogRef.current.focus();
+      return;
+    }
+
+    const firstElement = focusableElements[0];
+    const lastElement = focusableElements[focusableElements.length - 1];
+
+    if (event.shiftKey && document.activeElement === firstElement) {
+      event.preventDefault();
+      lastElement.focus();
+    } else if (!event.shiftKey && document.activeElement === lastElement) {
+      event.preventDefault();
+      firstElement.focus();
+    }
+  };
 
   const overlayStyle: React.CSSProperties = {
     position: "fixed",
@@ -75,6 +122,7 @@ export function Modal({
     fontSize: "1.25rem",
     fontWeight: 700,
     color: COLORS.text.primary,
+    margin: 0,
   };
 
   const closeButtonStyle: React.CSSProperties = {
@@ -88,12 +136,33 @@ export function Modal({
   };
 
   return (
-    <div style={overlayStyle} onClick={onClose}>
-      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+    <div
+      style={overlayStyle}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      onKeyDown={handleKeyDown}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : "Dialog"}
+        tabIndex={-1}
+        style={modalStyle}
+      >
         {title && (
           <div style={headerStyle}>
-            <h2 style={titleStyle}>{title}</h2>
-            <button style={closeButtonStyle} onClick={onClose}>
+            <h2 id={titleId} style={titleStyle}>
+              {title}
+            </h2>
+            <button
+              type="button"
+              style={closeButtonStyle}
+              onClick={onClose}
+              aria-label="Close dialog"
+            >
               ×
             </button>
           </div>
