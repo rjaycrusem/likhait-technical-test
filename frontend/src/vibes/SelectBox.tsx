@@ -2,7 +2,7 @@
  * Reusable SelectBox component
  */
 
-import React from "react";
+import React, { useId } from "react";
 import { COLORS } from "../constants/colors";
 
 interface SelectBoxProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
@@ -17,8 +17,12 @@ export function SelectBox({
   error,
   fullWidth = false,
   options,
+  id,
   ...props
 }: SelectBoxProps) {
+  const generatedId = useId();
+  const selectId = id || `select-box-${generatedId}`;
+  const errorId = `${selectId}-error`;
   const containerStyle: React.CSSProperties = {
     display: "flex",
     flexDirection: "column",
@@ -52,8 +56,18 @@ export function SelectBox({
 
   return (
     <div style={containerStyle}>
-      {label && <label style={labelStyle}>{label}</label>}
-      <select style={selectStyle} {...props}>
+      {label && (
+        <label htmlFor={selectId} style={labelStyle}>
+          {label}
+        </label>
+      )}
+      <select
+        {...props}
+        id={selectId}
+        style={selectStyle}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : props["aria-describedby"]}
+      >
         <option value="">Select...</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -61,7 +75,11 @@ export function SelectBox({
           </option>
         ))}
       </select>
-      {error && <span style={errorStyle}>{error}</span>}
+      {error && (
+        <span id={errorId} style={errorStyle}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }

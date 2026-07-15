@@ -1,4 +1,4 @@
-require 'rails_helper'
+require "rails_helper"
 
 RSpec.describe "Api::Categories", type: :request do
   describe "GET /api/categories" do
@@ -20,6 +20,68 @@ RSpec.describe "Api::Categories", type: :request do
 
       json = JSON.parse(response.body)
       expect(json.map { |c| c["name"] }).to eq([ "Food", "Supplies", "Transport" ])
+    end
+  end
+
+  describe "POST /api/categories" do
+    it "creates and returns a category" do
+      expect {
+        post "/api/categories", params: { category: { name: "Pet Care" } }, as: :json
+      }.to change(Category, :count).by(1)
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body).to include(
+        "id" => Category.last.id,
+        "name" => "Pet Care"
+      )
+    end
+
+    it "normalizes surrounding whitespace" do
+      post "/api/categories", params: { category: { name: "  Pet Care  " } }, as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body["name"]).to eq("Pet Care")
+      expect(Category.last.name).to eq("Pet Care")
+    end
+
+    it "rejects a blank name" do
+      expect {
+        post "/api/categories", params: { category: { name: "   " } }, as: :json
+      }.not_to change(Category, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["errors"]).to include("Name can't be blank")
+    end
+
+    it "rejects a duplicate after whitespace normalization" do
+      Category.create!(name: "Travel")
+
+      expect {
+        post "/api/categories", params: { category: { name: "  Travel  " } }, as: :json
+      }.not_to change(Category, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["errors"]).to include("Name has already been taken")
+    end
+
+    it "rejects a duplicate with different casing" do
+      Category.create!(name: "Travel")
+
+      expect {
+        post "/api/categories", params: { category: { name: "travel" } }, as: :json
+      }.not_to change(Category, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["errors"]).to include("Name has already been taken")
+    end
+
+    it "returns a validation error when the unique index detects a race" do
+      allow_any_instance_of(Category).to receive(:save).and_raise(ActiveRecord::RecordNotUnique)
+
+      post "/api/categories", params: { category: { name: "Travel" } }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["errors"]).to include("Name has already been taken")
     end
   end
 end

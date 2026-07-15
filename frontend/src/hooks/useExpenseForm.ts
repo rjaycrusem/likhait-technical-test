@@ -12,14 +12,17 @@ interface UseExpenseFormProps {
 }
 
 export function useExpenseForm({ initialData, onSubmit }: UseExpenseFormProps) {
-  const [formData, setFormData] = useState<ExpenseFormData>({
-    amount: initialData?.amount || "",
-    description: initialData?.description || "",
-    category: initialData?.category || "",
-    date: initialData?.date || formatDate(new Date()),
+  const initialFormData = (): ExpenseFormData => ({
+    amount: initialData?.amount ?? "",
+    description: initialData?.description ?? "",
+    categoryId: initialData?.categoryId ?? "",
+    date: initialData?.date ?? formatDate(new Date()),
   });
 
+  const [formData, setFormData] = useState<ExpenseFormData>(initialFormData);
+
   const [errors, setErrors] = useState<Partial<ExpenseFormData>>({});
+  const [submissionError, setSubmissionError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (field: keyof ExpenseFormData, value: string) => {
@@ -28,6 +31,7 @@ export function useExpenseForm({ initialData, onSubmit }: UseExpenseFormProps) {
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
+    setSubmissionError("");
   };
 
   const validateForm = (): boolean => {
@@ -41,8 +45,8 @@ export function useExpenseForm({ initialData, onSubmit }: UseExpenseFormProps) {
       newErrors.description = "Description is required";
     }
 
-    if (!formData.category) {
-      newErrors.category = "Category is required";
+    if (!formData.categoryId) {
+      newErrors.categoryId = "Category is required";
     }
 
     if (!formData.date) {
@@ -61,36 +65,30 @@ export function useExpenseForm({ initialData, onSubmit }: UseExpenseFormProps) {
     }
 
     setIsSubmitting(true);
+    setSubmissionError("");
     try {
       await onSubmit(formData);
-      // Reset form on success
-      setFormData({
-        amount: "",
-        description: "",
-        category: "",
-        date: formatDate(new Date()),
-      });
+      setFormData(initialFormData());
       setErrors({});
     } catch (error) {
-      console.error("Form submission error:", error);
+      setSubmissionError(
+        error instanceof Error ? error.message : "Failed to save expense.",
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const resetForm = () => {
-    setFormData({
-      amount: initialData?.amount || "",
-      description: initialData?.description || "",
-      category: initialData?.category || "",
-      date: initialData?.date || formatDate(new Date()),
-    });
+    setFormData(initialFormData());
     setErrors({});
+    setSubmissionError("");
   };
 
   return {
     formData,
     errors,
+    submissionError,
     isSubmitting,
     handleChange,
     handleSubmit,
