@@ -9,10 +9,16 @@ import { Category, Expense, ExpenseFormData } from "../types";
 import YearNavigation from "../components/YearNavigation";
 import { MonthNavigation } from "../components/MonthNavigation";
 import CategoryBreakdown from "../components/CategoryBreakdown";
+import { MonthlyExpenseCalendar } from "../components/MonthlyExpenseCalendar";
 import { CalendarExpenseTable } from "../components/CalendarExpenseTable";
 import { ExpenseForm } from "../components/ExpenseForm";
 import { Modal, Button } from "../vibes";
 import { COLORS } from "../constants/colors";
+import {
+  DATA_REFRESH_INTERVAL_MS,
+  publishDataChange,
+  subscribeToDataChanges,
+} from "../utils/dataSync";
 
 const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -91,6 +97,66 @@ const HistoryPage: React.FC = () => {
     void loadCategories();
   }, [loadCategories]);
 
+  useEffect(() => {
+    let expenseRefreshInProgress = false;
+    let categoryRefreshInProgress = false;
+
+    const refreshExpenses = async () => {
+      if (expenseRefreshInProgress) return;
+
+      expenseRefreshInProgress = true;
+      try {
+        await fetchExpenses(false);
+      } finally {
+        expenseRefreshInProgress = false;
+      }
+    };
+
+    const refreshCategories = async () => {
+      if (categoryRefreshInProgress) return;
+
+      categoryRefreshInProgress = true;
+      try {
+        await loadCategories();
+      } finally {
+        categoryRefreshInProgress = false;
+      }
+    };
+
+    const unsubscribe = subscribeToDataChanges((resource) => {
+      if (resource === "expenses") {
+        void refreshExpenses();
+      } else {
+        void refreshCategories();
+      }
+    });
+
+    const refreshData = () => {
+      void refreshExpenses();
+      void refreshCategories();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshData();
+    };
+
+    const handleFocus = () => refreshData();
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const refreshInterval = window.setInterval(
+      refreshData,
+      DATA_REFRESH_INTERVAL_MS,
+    );
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.clearInterval(refreshInterval);
+    };
+  }, [fetchExpenses, loadCategories]);
+
   const handleYearChange = (year: number) => {
     setSelectedYear(year);
     updateURL(year, selectedMonth);
@@ -105,6 +171,7 @@ const HistoryPage: React.FC = () => {
     try {
       await createExpense(data);
       setIsModalOpen(false);
+      publishDataChange("expenses");
       void fetchExpenses(false);
     } catch (error) {
       console.error("Error creating expense:", error);
@@ -120,10 +187,12 @@ const HistoryPage: React.FC = () => {
         left.name.localeCompare(right.name),
       ),
     );
+    publishDataChange("categories");
     return category;
   };
 
   const handleExpenseUpdated = () => {
+    publishDataChange("expenses");
     void fetchExpenses(false);
   };
 
@@ -214,6 +283,13 @@ const HistoryPage: React.FC = () => {
               total={total}
               totalCount={totalCount}
             />
+            <div style={{ marginTop: "32px" }}>
+              <MonthlyExpenseCalendar
+                year={selectedYear}
+                month={selectedMonth}
+                expenses={expenses}
+              />
+            </div>
             <div style={{ marginTop: "32px" }}>
               <h2
                 style={{
