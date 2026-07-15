@@ -1,14 +1,14 @@
-require 'rails_helper'
+require "rails_helper"
 
 RSpec.describe "Api::Expenses", type: :request do
   let!(:food_category) { Category.create!(name: "Food") }
   let!(:transport_category) { Category.create!(name: "Transport") }
 
   describe "GET /api/expenses" do
-  let!(:expense1) { Expense.create!(description: "Lunch", amount: 100.00, category: food_category, date: Date.today) }
-  let!(:expense2) { Expense.create!(description: "Taxi", amount: 50.00, category: transport_category, date: Date.today) }
-
     it "returns all expenses with category information" do
+      create(:expense, category: food_category)
+      create(:expense, category: transport_category)
+
       get "/api/expenses"
 
       expect(response).to have_http_status(:success)
@@ -16,12 +16,58 @@ RSpec.describe "Api::Expenses", type: :request do
       expect(json.length).to eq(2)
     end
 
-    it "returns expenses in descending order by created_at" do
+    it "orders expenses by date descending instead of creation time" do
+      newest_expense_date = create(
+        :expense,
+        description: "Recent purchase",
+        category: food_category,
+        date: Date.current,
+        created_at: 2.days.ago
+      )
+      recently_created_old_expense = create(
+        :expense,
+        description: "Old receipt",
+        category: transport_category,
+        date: Date.current - 2.days,
+        created_at: Time.current
+      )
+
       get "/api/expenses"
 
-      json = JSON.parse(response.body)
-      expect(json.first["id"]).to eq(expense2.id)
-      expect(json.last["id"]).to eq(expense1.id)
+      returned_ids = response.parsed_body.pluck("id")
+      expect(returned_ids).to eq([ newest_expense_date.id, recently_created_old_expense.id ])
+    end
+
+    it "uses creation time and id as deterministic same-date tie breakers" do
+      expense_date = Date.current - 1.day
+      tie_time = 1.hour.ago.change(usec: 0)
+      oldest = create(:expense, category: food_category, date: expense_date, created_at: 3.hours.ago)
+      newest_first = create(:expense, category: food_category, date: expense_date, created_at: tie_time)
+      newest_second = create(:expense, category: food_category, date: expense_date, created_at: tie_time)
+
+      get "/api/expenses"
+
+      returned_ids = response.parsed_body.pluck("id")
+      expect(returned_ids).to eq([ newest_second.id, newest_first.id, oldest.id ])
+    end
+
+    it "filters the selected month by expense date" do
+      included = create(
+        :expense,
+        category: food_category,
+        date: Date.new(2026, 6, 30),
+        created_at: Time.zone.local(2026, 7, 1)
+      )
+      create(
+        :expense,
+        category: food_category,
+        date: Date.new(2026, 7, 1),
+        created_at: Time.zone.local(2026, 6, 30)
+      )
+
+      get "/api/expenses", params: { year: 2026, month: 6 }
+
+      expect(response.parsed_body.pluck("id")).to eq([ included.id ])
     end
   end
 
