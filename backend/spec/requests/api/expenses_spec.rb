@@ -94,6 +94,27 @@ RSpec.describe "Api::Expenses", type: :request do
         expect(json["description"]).to eq("Team Lunch")
         expect(json["amount"]).to eq("150.5")
       end
+
+      it "creates an expense with a past date" do
+        expect {
+          post "/api/expenses",
+            params: valid_params.deep_merge(expense: { date: Date.current - 1.day }),
+            as: :json
+        }.to change(Expense, :count).by(1)
+
+        expect(response).to have_http_status(:created)
+      end
+
+      it "rejects a manually posted future date" do
+        expect {
+          post "/api/expenses",
+            params: valid_params.deep_merge(expense: { date: Date.current + 1.day }),
+            as: :json
+        }.not_to change(Expense, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body["errors"]).to include("Date cannot be in the future")
+      end
     end
 
     context "with invalid parameters" do
@@ -130,6 +151,20 @@ RSpec.describe "Api::Expenses", type: :request do
 
         expect(response).to have_http_status(:created)
       end
+    end
+  end
+
+  describe "PUT /api/expenses/:id" do
+    it "rejects changing an existing expense to a future date" do
+      expense = create(:expense, category: food_category, date: Date.current - 1.day)
+
+      put "/api/expenses/#{expense.id}",
+        params: { expense: { date: Date.current + 1.day } },
+        as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body["errors"]).to include("Date cannot be in the future")
+      expect(expense.reload.date).to eq(Date.current - 1.day)
     end
   end
 end

@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { Category, ExpenseFormData } from "../types";
 import { TextField, SelectBox, Button, Modal } from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
+import { formatDate } from "../utils/expenseUtils";
 import { COLORS } from "../constants/colors";
 import { CategoryForm } from "./CategoryForm";
 
@@ -120,6 +121,7 @@ export function ExpenseForm({
           label="Date"
           type="date"
           value={formData.date}
+          max={formatDate(new Date())}
           onChange={(e) => handleChange("date", e.target.value)}
           error={errors.date}
           fullWidth
