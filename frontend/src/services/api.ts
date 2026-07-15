@@ -32,7 +32,10 @@ async function apiError(response: Response, fallbackMessage: string) {
  * Fetch all expenses
  */
 export async function fetchExpenses(): Promise<Expense[]> {
-  const response = await fetch(`${API_BASE_URL}/expenses`);
+  const response = await fetch(
+    `${API_BASE_URL}/expenses?refresh=${Date.now()}`,
+    { cache: "no-store" },
+  );
   if (!response.ok) {
     throw await apiError(response, "Failed to fetch expenses.");
   }
@@ -47,7 +50,8 @@ export async function getExpenses(
   month: number,
 ): Promise<Expense[]> {
   const response = await fetch(
-    `${API_BASE_URL}/expenses?year=${year}&month=${month}`,
+    `${API_BASE_URL}/expenses?year=${year}&month=${month}&refresh=${Date.now()}`,
+    { cache: "no-store" },
   );
   if (!response.ok) {
     throw await apiError(response, "Failed to fetch expenses.");
@@ -59,7 +63,10 @@ export async function getExpenses(
  * Fetch all categories
  */
 export async function fetchCategories(): Promise<Category[]> {
-  const response = await fetch(`${API_BASE_URL}/categories`);
+  const response = await fetch(
+    `${API_BASE_URL}/categories?refresh=${Date.now()}`,
+    { cache: "no-store" },
+  );
   if (!response.ok) {
     throw await apiError(response, "Failed to fetch categories.");
   }
