@@ -7,5 +7,10 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 5173,
+    watch: {
+      // Windows/WSL bind mounts do not always forward file change events.
+      usePolling: true,
+      interval: 500,
+    },
   },
 });

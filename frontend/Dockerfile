@@ -5,8 +5,9 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install
+# Install the exact locked dependencies, including platform-specific Rollup and
+# esbuild binaries used by Alpine Linux.
+RUN npm ci --include=optional
 
 # Copy the rest of the application
 COPY . .
