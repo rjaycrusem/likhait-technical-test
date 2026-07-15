@@ -2,6 +2,8 @@
 
 This document explains the work performed from the first repository review through Linux/Docker setup, failure diagnosis, ticket implementation, real-time synchronization, calendar visualization, testing, and pull-request delivery. It describes the code that is present in the final branch, including why each important decision was made and how data moves through the system.
 
+For a beginner-oriented explanation of the TypeScript/TSX and Ruby/Rails syntax, read [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md).
+
 ## Table of Contents
 
 1. [Final Outcome](#final-outcome)
@@ -643,6 +645,7 @@ The command prepares the test database, runs RSpec, runs RuboCop, and runs `tsc 
 | `.gitignore` | Ignores backend Bundler output and generated coverage/status files. |
 | `README.md` | Documents setup, runner commands, tests, database operations, environment variables, API routes, behavior, and contribution workflow. |
 | `IMPLEMENTATION.md` | Provides this end-to-end implementation and maintenance report. |
+| `CODE_WALKTHROUGH.md` | Teaches the implemented TypeScript/TSX and Ruby/Rails code block by block for new developers. |
 | `run-linux.sh` | Supplies the one-command Linux/Docker lifecycle and complete check. |
 | `docker-compose.yml` | Stabilizes service readiness, commands, and named dependency/tmp volumes. |
 | `backend/Dockerfile` | Adds native build headers and a container-safe Bundler path. |

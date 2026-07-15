@@ -95,7 +95,7 @@ The Expense System is a modern web application designed to help users track and 
 - **FEATURE-001 - Category management:** users can create a category from the expense form. The backend validates and persists it, and the new category is inserted and selected immediately in the UI.
 - **BONUS-001 - Future-date prevention:** new expenses default to today, the date picker blocks later dates, and both frontend and backend validations reject future dates.
 
-Implementation details, architectural decisions, test coverage, and manual verification steps are recorded in [`IMPLEMENTATION.md`](IMPLEMENTATION.md).
+Implementation details, architectural decisions, test coverage, and manual verification steps are recorded in [`IMPLEMENTATION.md`](IMPLEMENTATION.md). If you are new to TypeScript, React, Ruby, or Rails, read the annotated, file-by-file [`CODE_WALKTHROUGH.md`](CODE_WALKTHROUGH.md).
 
 ## Core Concepts
 
